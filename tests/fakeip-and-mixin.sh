@@ -142,14 +142,18 @@ cat > "$dir/in.json" <<'JSON'
   ],
   "outbounds": [
     { "type": "direct", "tag": "direct" },
-    { "type": "direct", "tag": "proxy" }
+    { "type": "socks", "tag": "proxy", "server": "127.0.0.1", "server_port": 1080 },
+    { "type": "socks", "tag": "proxy-alt", "server": "127.0.0.1", "server_port": 1081 }
   ],
   "dns": {
     "servers": [
+      { "tag": "dns-local", "type": "udp", "server": "223.5.5.5" },
       { "tag": "dns-fakeip", "type": "fakeip", "inet4_range": "198.18.0.0/15", "inet6_range": "fc00::/18" }
-    ]
+    ],
+    "final": "dns-local"
   },
   "route": {
+    "default_domain_resolver": "dns-local",
     "final": "direct",
     "rule_set": [
       {
@@ -157,15 +161,15 @@ cat > "$dir/in.json" <<'JSON'
         "type": "remote",
         "format": "binary",
         "url": "https://example.com/a.srs",
-        "download_detour": "direct"
+        "download_detour": "proxy"
       },
       {
         "tag": "rs-keep",
         "type": "remote",
         "format": "binary",
         "url": "https://example.com/b.srs",
-        "download_detour": "direct",
-        "http_client": { "detour": "proxy" }
+        "download_detour": "proxy",
+        "http_client": { "detour": "proxy-alt" }
       },
       {
         "tag": "rs-empty",
@@ -193,9 +197,9 @@ const by_tag = {};
 for (let rs in out.route.rule_set)
 	by_tag[rs.tag] = rs;
 
-if (by_tag["rs-migrate"]?.http_client?.detour != "direct" || exists(by_tag["rs-migrate"], "download_detour"))
+if (by_tag["rs-migrate"]?.http_client?.detour != "proxy" || exists(by_tag["rs-migrate"], "download_detour"))
 	die("rs-migrate was not converted cleanly");
-if (by_tag["rs-keep"]?.http_client?.detour != "proxy" || exists(by_tag["rs-keep"], "download_detour"))
+if (by_tag["rs-keep"]?.http_client?.detour != "proxy-alt" || exists(by_tag["rs-keep"], "download_detour"))
 	die("rs-keep did not preserve existing http_client");
 if (exists(by_tag["rs-empty"], "download_detour") || exists(by_tag["rs-empty"], "http_client"))
 	die("rs-empty kept empty download_detour or created empty http_client");
@@ -205,7 +209,13 @@ if (out?.experimental?.cache_file?.store_fakeip !== false)
 	die("unexpected default cache_store_fakeip");
 '
 
-sing-box -D "$dir/run" -c "$dir/out.json" check >/dev/null 2>&1 || fail 'sing-box check rejected migrated profile'
+mkdir -p "$dir/uci-check"
+sed "s%/var/run/momo/cache.db%$dir/run/cache.db%g" "$dir/uci/momo" > "$dir/uci-check/momo"
+MOMO_UCI_DIR="$dir/uci-check" ucode -S "$dir/mixin.uc" "$dir/in.json" > "$dir/out-check.json"
+if ! sing-box -D "$dir/run" -c "$dir/out-check.json" check > "$dir/check.err" 2>&1; then
+	cat "$dir/check.err" >&2
+	fail 'sing-box check rejected migrated profile'
+fi
 printf 'PASS mixin.uc migrates rule_set download_detour and passes sing-box check\n'
 
 # 3. Test hijack.ut rendering with Fake-IP fallback and redirect syntax fix
@@ -225,7 +235,7 @@ cat > "$dir/hijack-profile.json" <<'JSON'
 JSON
 
 utpl_lib_dir=''
-if ! ucode -e 'require("fw4")' >/dev/null 2>&1; then
+if ! ucode -e 'const f = require("fw4"); if (type(f?.hex) != "function") exit(1);' >/dev/null 2>&1; then
 	mkdir -p "$dir/lib"
 	printf 'return { hex: function(x) { return sprintf("0x%%x", x); } };\n' > "$dir/lib/fw4.uc"
 	utpl_lib_dir="$dir/lib"
