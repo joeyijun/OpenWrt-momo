@@ -92,6 +92,7 @@ start_service() {
 		log "App" "Exit."
 		return 1
 	fi
+	ensure_cache_dir "$RUN_PROFILE_PATH"
 	# start core
 	log "Core" "Start."
 	procd_open_instance momo
@@ -238,6 +239,20 @@ prepare_run_profile() (
 
 	publish_profile "$candidate" "$RUN_PROFILE_PATH"
 )
+
+ensure_cache_dir() {
+	local file="$1" cache_enabled cache_path cache_dir
+	[ -r "$file" ] || return 0
+	cache_enabled=$(jsonfilter -q -i "$file" -e "@['experimental']['cache_file']['enabled']") || return 0
+	[ "$cache_enabled" = "true" ] || return 0
+	cache_path=$(jsonfilter -q -i "$file" -e "@['experimental']['cache_file']['path']") || return 0
+	case "$cache_path" in
+		/*/*)
+			cache_dir="${cache_path%/*}"
+			[ -d "$cache_dir" ] || mkdir -p "$cache_dir"
+		;;
+	esac
+}
 
 tun_link_is_up() {
 	local flags

@@ -146,6 +146,24 @@ export function resolve_fake_ip_server(profile, tag) {
 	return null;
 };
 
+export function migrate_profile(profile) {
+	if (type(profile) != 'object') {
+		return profile;
+	}
+	if (type(profile.route?.rule_set) == 'array') {
+		for (let rule_set in profile.route.rule_set) {
+			if (type(rule_set) != 'object' || rule_set.type != 'remote' || rule_set.download_detour == null) {
+				continue;
+			}
+			if (rule_set.http_client == null && rule_set.download_detour != '') {
+				rule_set.http_client = { detour: rule_set.download_detour };
+			}
+			delete rule_set.download_detour;
+		}
+	}
+	return profile;
+};
+
 export function load_profile() {
 	const path = getenv('MOMO_RUN_PROFILE_PATH') || get_paths().run_profile_path;
 	return json(readfile(path));

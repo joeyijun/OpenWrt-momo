@@ -115,6 +115,8 @@ return view.extend({
 
         o = s.taboption('cache', form.Value, 'cache_path', _('Cache Path'));
         o.placeholder = _('Unmodified');
+        o.value('/var/run/momo/cache.db', _('/var/run/momo/cache.db (RAM)'));
+        o.value('/etc/momo/run/cache.db', _('/etc/momo/run/cache.db (Flash)'));
 
         o = s.taboption('cache', form.ListValue, 'cache_store_fakeip', _('Cache Store FakeIP'));
         o.optional = true;

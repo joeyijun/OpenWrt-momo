@@ -4,9 +4,10 @@
 
 import { readfile } from 'fs';
 import { cursor } from 'uci';
-import { uci_bool, uci_int, merge, trim_all } from '/etc/momo/ucode/include.uc';
+import { uci_bool, uci_int, merge, trim_all, migrate_profile } from '/etc/momo/ucode/include.uc';
 
-const uci = cursor();
+const uci_dir = getenv('MOMO_UCI_DIR');
+const uci = uci_dir ? cursor(uci_dir) : cursor();
 
 const config = {};
 
@@ -47,4 +48,5 @@ config['experimental']['clash_api']['secret'] = uci.get('momo', 'mixin', 'extern
 const profile = json(readfile(ARGV[0]));
 if (type(profile) != 'object')
 	die('Expected a JSON object in the profile.');
+migrate_profile(profile);
 printf('%.2J\n', merge(profile, trim_all(config)));
