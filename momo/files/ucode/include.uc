@@ -30,6 +30,9 @@ export function uci_array(obj) {
 
 export function merge(target, ...sources) {
 	for (let source in sources) {
+		if (type(source) != 'object') {
+			continue;
+		}
 		for (let key in keys(source)) {
 			const target_value = target[key];
 			const target_value_type = type(target_value);
@@ -47,6 +50,9 @@ export function merge(target, ...sources) {
 
 export function merge_exists(target, ...sources) {
 	for (let source in sources) {
+		if (type(source) != 'object') {
+			continue;
+		}
 		for (let key in keys(source)) {
 			if (exists(target, key)) {
 				const target_value = target[key];
@@ -117,14 +123,32 @@ export function get_cgroups() {
 			for (let line = process.read('line'); length(line); line = process.read('line')) {
 				push(result, substr(trim(line), length(cgroup_path)));
 			}
+			process.close();
 		}
 	}
 	return result;
 };
 
+export function resolve_fake_ip_server(profile, tag) {
+	const servers = type(profile?.dns?.servers) == 'array' ? profile.dns.servers : [];
+	if (tag != null && tag != '') {
+		for (let server in servers) {
+			if (type(server) == 'object' && server['tag'] == tag) {
+				return server;
+			}
+		}
+	}
+	for (let server in servers) {
+		if (type(server) == 'object' && server['type'] == 'fakeip') {
+			return server;
+		}
+	}
+	return null;
+};
+
 export function load_profile() {
-	const paths = get_paths();
-	return json(readfile(paths.run_profile_path));
+	const path = getenv('MOMO_RUN_PROFILE_PATH') || get_paths().run_profile_path;
+	return json(readfile(path));
 };
 
 export function save_profile(obj) {

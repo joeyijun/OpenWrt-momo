@@ -13,10 +13,14 @@ config_get tun_inbound_tag "core" "tun_inbound_tag"
 
 if [ "$enabled" = 1 ] && [ "$core_only" = 0 ] && [ "$proxy_enabled" = 1 ]; then
 	if [ "$tcp_mode" = "tun" ] || [ "$udp_mode" = "tun" ]; then
-		tun_device=$(jsonfilter -q -i "$RUN_PROFILE_PATH" -e "@['inbounds'][*]" | jsonfilter -q -a -e "@[@['tag']='$tun_inbound_tag']" | jsonfilter -q -a -e "@[@['type']='tun']" | jsonfilter -q -e "@['interface_name']")
-		nft insert rule inet fw4 input iifname "$tun_device" counter accept comment "momo"
-		nft insert rule inet fw4 forward oifname "$tun_device" counter accept comment "momo"
-		nft insert rule inet fw4 forward iifname "$tun_device" counter accept comment "momo"
+		if [ -r "$RUN_PROFILE_PATH" ]; then
+			tun_device=$(jsonfilter -q -i "$RUN_PROFILE_PATH" -e "@['inbounds'][*]" | jsonfilter -q -a -e "@[@['tag']='$tun_inbound_tag']" | jsonfilter -q -a -e "@[@['type']='tun']" | jsonfilter -q -e "@['interface_name']" | head -n 1)
+			if [ -n "$tun_device" ]; then
+				nft insert rule inet fw4 input iifname "$tun_device" counter accept comment "momo"
+				nft insert rule inet fw4 forward oifname "$tun_device" counter accept comment "momo"
+				nft insert rule inet fw4 forward iifname "$tun_device" counter accept comment "momo"
+			fi
+		fi
 	fi
 fi
 

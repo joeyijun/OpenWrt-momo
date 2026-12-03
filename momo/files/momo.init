@@ -262,6 +262,26 @@ wait_for_tun() {
 	done
 }
 
+resolve_fake_ip_server() {
+	local file="$1" tag="$2" server=''
+	[ -r "$file" ] || return 1
+	if [ -n "$tag" ]; then
+		case "$tag" in
+			*"'"*) ;;
+			*)
+				server=$(jsonfilter -q -i "$file" -e "@['dns']['servers'][*]" |
+					jsonfilter -q -a -e "@[@['tag']='$tag']" | head -n 1)
+			;;
+		esac
+	fi
+	if [ -z "$server" ]; then
+		server=$(jsonfilter -q -i "$file" -e "@['dns']['servers'][*]" |
+			jsonfilter -q -a -e "@[@['type']='fakeip']" | head -n 1)
+	fi
+	[ -n "$server" ] || return 1
+	printf '%s\n' "$server"
+}
+
 service_started() {
 	# check if started
 	if [ ! -f "$STARTED_FLAG_PATH" ]; then
@@ -303,7 +323,7 @@ service_started() {
 	config_get tun_rule_pref "routing" "tun_rule_pref" "1025"
 	config_get tproxy_route_table "routing" "tproxy_route_table" "80"
 	config_get tun_route_table "routing" "tun_route_table" "81"
-	config_get cgroup_id "routing" "cgroup_id" "0x12061206"
+	config_get cgroup_id "routing" "cgroup_id" "0x07250725"
 	config_get cgroup_name "routing" "cgroup_name" "momo"
 	config_get dummy_device "routing" "dummy_device" "momo-dummy"
 	# prepare config
@@ -315,8 +335,15 @@ service_started() {
 	if [ "$tcp_mode" = "tun" ] || [ "$udp_mode" = "tun" ]; then
 		tun_enable=1
 	fi
-	local tun_device; tun_device=$(jsonfilter -q -i "$RUN_PROFILE_PATH" -e "@['inbounds'][*]" | jsonfilter -q -a -e "@[@['tag']='$tun_inbound_tag']" | jsonfilter -q -a -e "@[@['type']='tun']" | jsonfilter -q -e "@['interface_name']")
-	local fake_ip6_range; fake_ip6_range=$(jsonfilter -q -i "$RUN_PROFILE_PATH" -e "@['dns']['servers'][*]" | jsonfilter -q -a -e "@[@['tag']='$fake_ip_dns_server_tag']" | jsonfilter -q -e "@['inet6_range']")
+	local tun_device; tun_device=$(jsonfilter -q -i "$RUN_PROFILE_PATH" -e "@['inbounds'][*]" | jsonfilter -q -a -e "@[@['tag']='$tun_inbound_tag']" | jsonfilter -q -a -e "@[@['type']='tun']" | jsonfilter -q -e "@['interface_name']" | head -n 1)
+	local fake_ip_server='' fake_ip_server_tag='' fake_ip6_range=''
+	if fake_ip_server=$(resolve_fake_ip_server "$RUN_PROFILE_PATH" "$fake_ip_dns_server_tag"); then
+		fake_ip_server_tag=$(printf '%s\n' "$fake_ip_server" | jsonfilter -q -e "@['tag']" | head -n 1)
+		fake_ip6_range=$(printf '%s\n' "$fake_ip_server" | jsonfilter -q -e "@['inet6_range']" | head -n 1)
+		if [ -n "$fake_ip_dns_server_tag" ] && [ -n "$fake_ip_server_tag" ] && [ "$fake_ip_server_tag" != "$fake_ip_dns_server_tag" ]; then
+			log "Proxy" "Fake-IP DNS server tag '$fake_ip_dns_server_tag' not found; using '$fake_ip_server_tag'."
+		fi
+	fi
 	if [ "$core_only" = 0 ]; then
 		# proxy
 		log "Proxy" "Enabled."
@@ -359,32 +386,39 @@ service_started() {
 		# ip route and rule
 		if [ "$tproxy_enable" = 1 ]; then
 			if [ "$ipv4_proxy" = 1 ]; then
-				ip -4 route add local default dev lo table "$tproxy_route_table"
+				ip -4 route replace local default dev lo table "$tproxy_route_table"
+				ip -4 rule del pref "$tproxy_rule_pref" fwmark "$tproxy_fw_mark/$tproxy_fw_mask" table "$tproxy_route_table" > /dev/null 2>&1 || :
 				ip -4 rule add pref "$tproxy_rule_pref" fwmark "$tproxy_fw_mark/$tproxy_fw_mask" table "$tproxy_route_table"
 			fi
 			if [ "$ipv6_proxy" = 1 ]; then
-				ip -6 route add local default dev lo table "$tproxy_route_table"
+				ip -6 route replace local default dev lo table "$tproxy_route_table"
+				ip -6 rule del pref "$tproxy_rule_pref" fwmark "$tproxy_fw_mark/$tproxy_fw_mask" table "$tproxy_route_table" > /dev/null 2>&1 || :
 				ip -6 rule add pref "$tproxy_rule_pref" fwmark "$tproxy_fw_mark/$tproxy_fw_mask" table "$tproxy_route_table"
 			fi
 		fi
 		if [ "$tun_enable" = 1 ]; then
 			if [ "$ipv4_proxy" = 1 ]; then
-				ip -4 route add unicast default dev "$tun_device" table "$tun_route_table"
+				ip -4 route replace unicast default dev "$tun_device" table "$tun_route_table"
+				ip -4 rule del pref "$tun_rule_pref" fwmark "$tun_fw_mark/$tun_fw_mask" table "$tun_route_table" > /dev/null 2>&1 || :
 				ip -4 rule add pref "$tun_rule_pref" fwmark "$tun_fw_mark/$tun_fw_mask" table "$tun_route_table"
 			fi
 			if [ "$ipv6_proxy" = 1 ]; then
-				ip -6 route add unicast default dev "$tun_device" table "$tun_route_table"
+				ip -6 route replace unicast default dev "$tun_device" table "$tun_route_table"
+				ip -6 rule del pref "$tun_rule_pref" fwmark "$tun_fw_mark/$tun_fw_mask" table "$tun_route_table" > /dev/null 2>&1 || :
 				ip -6 rule add pref "$tun_rule_pref" fwmark "$tun_fw_mark/$tun_fw_mask" table "$tun_route_table"
 			fi
+			cleanup_fw4_rules
 			$FIREWALL_INCLUDE_SH
 		fi
 		if [ -n "$fake_ip6_range" ]; then
-			ip link add "$dummy_device" type dummy
+			if ! ip link show dev "$dummy_device" > /dev/null 2>&1; then
+				ip link add "$dummy_device" type dummy
+			fi
 			ip link set dev "$dummy_device" up
-			ip -6 route add "$fake_ip6_range" dev "$dummy_device"
+			ip -6 route replace "$fake_ip6_range" dev "$dummy_device"
 		fi
 		# hijack
-		utpl -S "$HIJACK_UT" | nft -f -
+		utpl -S "$HIJACK_UT" 2>> "$CORE_LOG_PATH" | nft -f - 2>> "$CORE_LOG_PATH"
 		# check hijack
 		if nft list tables | grep -q momo; then
 			log "Proxy" "Hijack successful."
@@ -485,17 +519,17 @@ cleanup() {
 		log "Log" "Logs are cleared due to clear at stop is enabled."
 	fi
 	# delete routing policy
-	ip -4 rule del table "$tproxy_route_table" > /dev/null 2>&1
-	ip -4 rule del table "$tun_route_table" > /dev/null 2>&1
-	ip -6 rule del table "$tproxy_route_table" > /dev/null 2>&1
-	ip -6 rule del table "$tun_route_table" > /dev/null 2>&1
+	while ip -4 rule del table "$tproxy_route_table" > /dev/null 2>&1; do :; done
+	while ip -4 rule del table "$tun_route_table" > /dev/null 2>&1; do :; done
+	while ip -6 rule del table "$tproxy_route_table" > /dev/null 2>&1; do :; done
+	while ip -6 rule del table "$tun_route_table" > /dev/null 2>&1; do :; done
 	# delete routing table
 	ip -4 route flush table "$tproxy_route_table" > /dev/null 2>&1
 	ip -4 route flush table "$tun_route_table" > /dev/null 2>&1
 	ip -6 route flush table "$tproxy_route_table" > /dev/null 2>&1
 	ip -6 route flush table "$tun_route_table" > /dev/null 2>&1
 	# delete dummy device
-	ip -6 link del "$dummy_device" > /dev/null 2>&1
+	ip link del "$dummy_device" > /dev/null 2>&1
 	# delete hijack
 	nft delete table inet momo > /dev/null 2>&1
 	cleanup_fw4_rules
