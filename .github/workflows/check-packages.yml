@@ -52,9 +52,16 @@ jobs:
             -w /src "ghcr.io/openwrt/rootfs:x86_64-${OPENWRT_BRANCH}" /bin/sh -ec '
               sing-box version
               ash -n momo/files/momo.init
+              ash -n momo/files/scripts/include.sh
+              ash -n momo/files/scripts/firewall_include.sh
+              ash -n momo/files/scripts/debug.sh
+              ash -n momo/files/uci-defaults/init.sh
+              ash -n momo/files/uci-defaults/migrate.sh
+              ash -n momo/files/uci-defaults/firewall.sh
               ash tests/tun-wait.sh
               ash tests/service-change.sh
               ash tests/subscription-lock.sh
+              ash tests/fakeip-and-mixin.sh
             '
 
   build:
