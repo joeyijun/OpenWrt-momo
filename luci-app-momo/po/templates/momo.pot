@@ -1,6 +1,14 @@
 msgid ""
 msgstr "Content-Type: text/plain; charset=UTF-8"
 
+#: applications/luci-app-momo/htdocs/luci-static/resources/view/momo/mixin.js:119
+msgid "/etc/momo/run/cache.db (Flash)"
+msgstr ""
+
+#: applications/luci-app-momo/htdocs/luci-static/resources/view/momo/mixin.js:118
+msgid "/var/run/momo/cache.db (RAM)"
+msgstr ""
+
 #: applications/luci-app-momo/htdocs/luci-static/resources/view/momo/mixin.js:144
 msgid "API Listen"
 msgstr ""
@@ -218,6 +226,10 @@ msgstr ""
 
 #: applications/luci-app-momo/htdocs/luci-static/resources/view/momo/app.js:173
 msgid "Environment Variable Config"
+msgstr ""
+
+#: applications/luci-app-momo/htdocs/luci-static/resources/view/momo/app.js:190
+msgid "Expecting a Go memory limit such as 180MiB, 256MiB, 1GiB, raw bytes, or off."
 msgstr ""
 
 #: applications/luci-app-momo/htdocs/luci-static/resources/view/momo/profile.js:50

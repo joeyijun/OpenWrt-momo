@@ -69,6 +69,16 @@ if (exists(result, "subscription")) {
 		if (exists(x, "url")) {
 			x["url"] = "*";
 		}
+		if (exists(x, "info_url")) {
+			x["info_url"] = "*";
+		}
+	}
+}
+if (exists(result, "mixin")) {
+	for (let x in result["mixin"]) {
+		if (exists(x, "external_control_api_secret")) {
+			x["external_control_api_secret"] = "*";
+		}
 	}
 }
 if (exists(result, "lan_access_control")) {
@@ -159,7 +169,7 @@ function desensitize_outbounds(outbounds) {
 			x["server_port"] = "*";
 		}
 		if (exists(x, "server_ports")) {
-			x["server_port"] = "*";
+			x["server_ports"] = "*";
 		}
 		if (exists(x, "sni")) {
 			x["sni"] = "*";
@@ -258,8 +268,11 @@ function desensitize_endpoints(endpoints) {
 
 function desensitize_profile() {
 	const profile = json(readfile("/etc/momo/run/config.json"));
+	if (type(profile) != "object") {
+		return {};
+	}
 	if (exists(profile, "experimental") && exists(profile["experimental"], "clash_api") && exists(profile["experimental"]["clash_api"], "secret")) {
-		profile["secret"] = "*";
+		profile["experimental"]["clash_api"]["secret"] = "*";
 	}
 	if (exists(profile, "inbounds")) {
 		desensitize_inbounds(profile["inbounds"]);

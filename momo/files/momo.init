@@ -111,8 +111,12 @@ start_service() {
 	procd_append_param limits stack="${rlimit_stack_soft:-unlimited} ${rlimit_stack_hard:-unlimited}"
 	procd_append_param limits nofile="${rlimit_nofile_soft} ${rlimit_nofile_hard}"
 
-	procd_append_param env GOMAXPROCS="$env_go_max_procs"
-	procd_append_param env GOMEMLIMIT="$env_go_mem_limit"
+	if [ -n "$env_go_max_procs" ]; then
+		procd_append_param env GOMAXPROCS="$env_go_max_procs"
+	fi
+	if [ -n "$env_go_mem_limit" ]; then
+		procd_append_param env GOMEMLIMIT="$env_go_mem_limit"
+	fi
 
 	procd_close_instance
 	# cron
@@ -232,8 +236,11 @@ prepare_run_profile() (
 
 	if [ "$test_profile" = 1 ]; then
 		log "Profile" "Testing..."
-		env GOMAXPROCS="$env_go_max_procs" GOMEMLIMIT="$env_go_mem_limit" \
-			"$PROG" -D "$RUN_DIR" -c "$candidate" check >> "$CORE_LOG_PATH" 2>&1 || return 1
+		(
+			[ -z "$env_go_max_procs" ] || export GOMAXPROCS="$env_go_max_procs"
+			[ -z "$env_go_mem_limit" ] || export GOMEMLIMIT="$env_go_mem_limit"
+			"$PROG" -D "$RUN_DIR" -c "$candidate" check >> "$CORE_LOG_PATH" 2>&1
+		) || return 1
 		log "Profile" "Test passed."
 	fi
 

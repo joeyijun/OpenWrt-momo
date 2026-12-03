@@ -177,8 +177,18 @@ return view.extend({
         o.placeholder = _('Unlimited');
 
         o = s.taboption('environment_variable', form.Value, 'env_go_mem_limit', 'GOMEMLIMIT');
-        o.datatype = 'uinteger';
         o.placeholder = _('Unlimited');
+        o.value('128MiB');
+        o.value('180MiB');
+        o.value('256MiB');
+        o.value('512MiB');
+        o.validate = function (section_id, value) {
+            if (!value)
+                return true;
+            if (/^(?:off|[0-9]+(?:B|KiB|MiB|GiB|TiB)?)$/.test(value))
+                return true;
+            return _('Expecting a Go memory limit such as 180MiB, 256MiB, 1GiB, raw bytes, or off.');
+        };
 
         return m.render();
     }

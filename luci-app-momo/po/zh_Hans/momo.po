@@ -8,6 +8,14 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+#: applications/luci-app-momo/htdocs/luci-static/resources/view/momo/mixin.js:119
+msgid "/etc/momo/run/cache.db (Flash)"
+msgstr "/etc/momo/run/cache.db (闪存)"
+
+#: applications/luci-app-momo/htdocs/luci-static/resources/view/momo/mixin.js:118
+msgid "/var/run/momo/cache.db (RAM)"
+msgstr "/var/run/momo/cache.db (内存)"
+
 #: applications/luci-app-momo/htdocs/luci-static/resources/view/momo/mixin.js:144
 msgid "API Listen"
 msgstr "API 监听"
@@ -226,6 +234,10 @@ msgstr "启用"
 #: applications/luci-app-momo/htdocs/luci-static/resources/view/momo/app.js:173
 msgid "Environment Variable Config"
 msgstr "环境变量配置"
+
+#: applications/luci-app-momo/htdocs/luci-static/resources/view/momo/app.js:190
+msgid "Expecting a Go memory limit such as 180MiB, 256MiB, 1GiB, raw bytes, or off."
+msgstr "请输入有效的 Go 内存限制，例如 180MiB、256MiB、1GiB、纯字节数或 off。"
 
 #: applications/luci-app-momo/htdocs/luci-static/resources/view/momo/profile.js:50
 msgid "Expire At"

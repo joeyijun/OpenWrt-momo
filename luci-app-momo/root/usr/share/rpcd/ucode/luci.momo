@@ -109,16 +109,28 @@ const methods = {
 			const body = req.args?.body;
 
 			const profile = load_profile();
-			const api_listen = profile['experimental']['clash_api']['external_controller'];
-			const api_secret = profile['experimental']['clash_api']['secret'];
+			const api_listen = profile?.experimental?.clash_api?.external_controller;
+			const api_secret = profile?.experimental?.clash_api?.secret ?? '';
 
 			if (!api_listen) {
 				return result;
 			}
 
 			const url = api_listen + path;
+			const sh_quote = (value) => "'" + replace('' + value, "'", "'\\''") + "'";
+			const args = ['curl', '-s', '--request', sh_quote(method || 'GET')];
+			if (api_secret != '') {
+				push(args, '--oauth2-bearer', sh_quote(api_secret));
+			}
+			if (query != null && query != '') {
+				push(args, '--url-query', sh_quote(query));
+			}
+			if (body != null && body != '') {
+				push(args, '--data', sh_quote(body));
+			}
+			push(args, sh_quote(url));
 
-			const process = popen(`curl --request '${method}' --oauth2-bearer '${api_secret}' --url-query '${query}' --data '${body}' '${url}'`);
+			const process = popen(join(' ', args));
 			if (process) {
 				result = json(process);
 				process.close();
