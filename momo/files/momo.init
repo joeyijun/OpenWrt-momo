@@ -236,6 +236,7 @@ prepare_run_profile() (
 
 	if [ "$test_profile" = 1 ]; then
 		log "Profile" "Testing..."
+		ensure_cache_dir "$candidate"
 		(
 			[ -z "$env_go_max_procs" ] || export GOMAXPROCS="$env_go_max_procs"
 			[ -z "$env_go_mem_limit" ] || export GOMEMLIMIT="$env_go_mem_limit"
