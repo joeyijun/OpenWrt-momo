@@ -222,10 +222,16 @@ if (exists(by_tag["rs-empty-direct"], "download_detour") || exists(by_tag["rs-em
 	die("rs-empty-direct kept empty-direct download_detour or created invalid http_client");
 if (by_tag["rs-direct-opts"]?.http_client?.detour != "direct-opts" || exists(by_tag["rs-direct-opts"], "download_detour"))
 	die("rs-direct-opts did not migrate non-empty direct download_detour cleanly");
+if (exists(out?.dns, "independent_cache"))
+	die("default mixin emitted deprecated dns.independent_cache");
+if (out?.dns?.cache_capacity != 4096)
+	die("unexpected default dns.cache_capacity");
 if (out?.experimental?.cache_file?.path != "/var/run/momo/cache.db")
 	die("unexpected default cache_path");
 if (out?.experimental?.cache_file?.store_fakeip !== true)
 	die("unexpected default cache_store_fakeip");
+if (exists(out?.experimental?.cache_file, "store_rdrc"))
+	die("default mixin emitted deprecated cache_file.store_rdrc");
 '
 
 mkdir -p "$dir/uci-check"
@@ -234,6 +240,10 @@ MOMO_UCI_DIR="$dir/uci-check" ucode -S "$dir/mixin.uc" "$dir/in.json" > "$dir/ou
 if ! sing-box -D "$dir/run" -c "$dir/out-check.json" check > "$dir/check.err" 2>&1; then
 	cat "$dir/check.err" >&2
 	fail 'sing-box check rejected migrated profile'
+fi
+if grep -qiE 'WARN|deprecated' "$dir/check.err"; then
+	cat "$dir/check.err" >&2
+	fail 'sing-box check emitted warning or deprecation'
 fi
 printf 'PASS mixin.uc migrates rule_set download_detour and passes sing-box check\n'
 
