@@ -142,6 +142,7 @@ cat > "$dir/in.json" <<'JSON'
   ],
   "outbounds": [
     { "type": "direct", "tag": "direct" },
+    { "type": "direct", "tag": "direct-opts", "connect_timeout": "5s" },
     { "type": "socks", "tag": "proxy", "server": "127.0.0.1", "server_port": 1080 },
     { "type": "socks", "tag": "proxy-alt", "server": "127.0.0.1", "server_port": 1081 }
   ],
@@ -179,6 +180,20 @@ cat > "$dir/in.json" <<'JSON'
         "download_detour": ""
       },
       {
+        "tag": "rs-empty-direct",
+        "type": "remote",
+        "format": "binary",
+        "url": "https://example.com/d.srs",
+        "download_detour": "direct"
+      },
+      {
+        "tag": "rs-direct-opts",
+        "type": "remote",
+        "format": "binary",
+        "url": "https://example.com/e.srs",
+        "download_detour": "direct-opts"
+      },
+      {
         "tag": "rs-inline",
         "type": "inline",
         "rules": [ { "domain": [ "example.com" ] } ]
@@ -203,9 +218,13 @@ if (by_tag["rs-keep"]?.http_client?.detour != "proxy-alt" || exists(by_tag["rs-k
 	die("rs-keep did not preserve existing http_client");
 if (exists(by_tag["rs-empty"], "download_detour") || exists(by_tag["rs-empty"], "http_client"))
 	die("rs-empty kept empty download_detour or created empty http_client");
+if (exists(by_tag["rs-empty-direct"], "download_detour") || exists(by_tag["rs-empty-direct"], "http_client"))
+	die("rs-empty-direct kept empty-direct download_detour or created invalid http_client");
+if (by_tag["rs-direct-opts"]?.http_client?.detour != "direct-opts" || exists(by_tag["rs-direct-opts"], "download_detour"))
+	die("rs-direct-opts did not migrate non-empty direct download_detour cleanly");
 if (out?.experimental?.cache_file?.path != "/var/run/momo/cache.db")
 	die("unexpected default cache_path");
-if (out?.experimental?.cache_file?.store_fakeip !== false)
+if (out?.experimental?.cache_file?.store_fakeip !== true)
 	die("unexpected default cache_store_fakeip");
 '
 

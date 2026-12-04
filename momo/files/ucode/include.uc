@@ -151,11 +151,27 @@ export function migrate_profile(profile) {
 		return profile;
 	}
 	if (type(profile.route?.rule_set) == 'array') {
+		const empty_direct_tags = {};
+		for (let outbound in (type(profile.outbounds) == 'array' ? profile.outbounds : [])) {
+			if (type(outbound) != 'object' || outbound.type != 'direct' || type(outbound.tag) != 'string' || outbound.tag == '') {
+				continue;
+			}
+			let has_extra = false;
+			for (let k in keys(outbound)) {
+				if (k != 'type' && k != 'tag') {
+					has_extra = true;
+					break;
+				}
+			}
+			if (!has_extra) {
+				empty_direct_tags[outbound.tag] = true;
+			}
+		}
 		for (let rule_set in profile.route.rule_set) {
 			if (type(rule_set) != 'object' || rule_set.type != 'remote' || rule_set.download_detour == null) {
 				continue;
 			}
-			if (rule_set.http_client == null && rule_set.download_detour != '') {
+			if (rule_set.http_client == null && rule_set.download_detour != '' && !empty_direct_tags[rule_set.download_detour]) {
 				rule_set.http_client = { detour: rule_set.download_detour };
 			}
 			delete rule_set.download_detour;
